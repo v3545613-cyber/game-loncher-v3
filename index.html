@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игровой Лаунчер</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: #0b0b10;
+            color: #fff;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+            user-select: none;
+        }
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: linear-gradient(135deg, #14141f, #1a1a26);
+            border: 3px solid #ff3366;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 0 30px rgba(255, 51, 102, 0.25);
+            text-align: center;
+        }
+        h1 {
+            font-size: 32px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+            margin-bottom: 5px;
+        }
+        .subtitle {
+            font-size: 16px;
+            color: #8888b0;
+            margin-bottom: 35px;
+            font-weight: 500;
+        }
+        /* Сетка для 6 игр */
+        .games-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+        }
+        /* Карточка-кнопка игры */
+        .game-card {
+            background: #222230;
+            border: 2px solid #33334d;
+            border-radius: 12px;
+            padding: 25px 15px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            text-decoration: none;
+            color: inherit;
+        }
+        .game-card:hover {
+            transform: translateY(-5px);
+            border-color: #ff3366;
+            background: #2a2a3d;
+            box-shadow: 0 10px 20px rgba(255, 51, 102, 0.15);
+        }
+        .game-card:active {
+            transform: translateY(-1px);
+        }
+        /* Иконки игр */
+        .game-icon {
+            font-size: 45px;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));
+            transition: transform 0.3s ease;
+        }
+        .game-card:hover .game-icon {
+            transform: scale(1.1);
+        }
+        /* Названия игр */
+        .game-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+        <div class="container">
+        <h1>Игровой Лаунчер</h1>
+        <div class="subtitle">Выберите игру для запуска</div>
+
+        <!-- Сетка плиток-кнопок -->
+        <div class="games-grid">
+            
+            <!-- Игра 1: Майнкрафт -->
+            <a href="my.minigame..mineckraft.7.0.0.html" class="game-card">
+                <div class="game-icon">🧱</div>
+                <div class="game-title">2d Minecraft</div>
+            </a>
+
+            <!-- Игра 2: Пирог -->
+            <a href="pgu.html" class="game-card">
+                <div class="game-icon">🥧</div>
+                <div class="game-title">PUG</div>
+            </a>
+
+            <!-- Игра 3: Шарик -->
+            <a href="plinko.html" class="game-card">
+                <div class="game-icon">🎈</div>
+                <div class="game-title">Плинко</div>
+            </a>
+
+            <!-- Игра 4: Алмаз -->
+            <a href="nft.one.html" class="game-card">
+                <div class="game-icon">💎</div>
+                <div class="game-title">NFT battle</div>
+            </a>
+
+            <!-- Игра 5: Кирка из майна -->
+            <a href="my_minigame.kirki.html" class="game-card">
+                <div class="game-icon">⛏️</div>
+                <div class="game-title">Кирка</div>
+            </a>
+
+            <!-- Игра 6: Шестеренка -->
+            <a href="sim4.html" class="game-card">
+                <div class="game-icon">⚙️</div>
+                <div class="game-title">РемонтТЕХ</div>
+            </a>
+
+        </div>
+    </div>
+</body>
+</html>
+
+
+

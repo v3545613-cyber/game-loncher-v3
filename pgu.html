@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мясная Лавка: Хоррор Повар</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: #0b0b0e;
+            color: #fff;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+            user-select: none;
+        }
+        /* Огромное игровое поле */
+        #game-world {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            height: 750px;
+            background-color: #16161a;
+            border: 5px solid #ff3366;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 0 25px rgba(255, 51, 102, 0.2);
+        }
+        #top-bar {
+            width: 100%;
+            max-width: 900px;
+            background: #0f0f13;
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+        }
+        #time-display { font-size: 16px; color: #ffcc00; padding: 4px 12px; background: #222; border-radius: 20px; }
+        
+        .game-zone { position: absolute; width: 100%; left: 0; }
+        #defense-zone { top: 0; height: 450px; background: #1e2026; border-bottom: 4px dashed #ff3366; }
+        #kitchen-zone { bottom: 0; height: 300px; background: #262320; display: none; }
+
+        .windows-row { position: absolute; top: 0; width: 100%; display: flex; justify-content: space-around; padding: 0 10px; z-index: 10; }
+        .window-box {
+            width: 100px;
+            height: 35px;
+            background: rgba(52, 152, 219, 0.3);
+            border: 4px solid #8e44ad;
+            border-radius: 0 0 8px 8px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .w-hp { width: 100%; height: 5px; background: #555; }
+        .w-hp-fill { width: 100%; height: 100%; background: #2ecc71; }
+
+        /* Полоска здоровья игрока (200 ХП) */
+        #player-hp-bar { width: 140px; height: 18px; background: #444; border-radius: 5px; overflow: hidden; border: 2px solid #fff; }
+        #player-hp-fill { width: 100%; height: 100%; background: #e74c3c; transition: width 0.1s; }
+
+        /* ВСЕ ВИДЫ ЗОМБИ (Обычные, быстрые, жирные + 2 Босса) */
+        .zombie-token {
+            position: absolute;
+            border-radius: 50%;
+            color: #fff;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 100;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.6);
+            text-shadow: 1px 1px 1px #000;
+        }
+        .zmb-normal { width: 40px; height: 40px; background: #27ae60; border: 3px solid #1e7e43; font-size: 11px; }
+        .zmb-fast { width: 38px; height: 38px; background: #e67e22; border: 3px solid #d35400; font-size: 11px; }
+        .zmb-guts { width: 46px; height: 46px; background: #8e44ad; border: 3px solid #7127a8; font-size: 11px; }
+        .zmb-gold { width: 40px; height: 40px; background: #f1c40f; border: 3px solid #f39c12; color: #000; text-shadow: none; font-size: 11px; }
+        .zmb-chicken { width: 30px; height: 30px; background: #ff7675; border: 2px solid #d63031; font-size: 9px; } /* Босс-курица */
+        .zmb-cow { width: 65px; height: 65px; background: #5d4037; border: 4px solid #3e2723; font-size: 13px; } /* Босс-корова */
+
+        /* 9 ВИДОВ ВЫПАДАЮЩИХ ИНГРЕДИЕНТОВ */
+        .meat-token {
+            position: absolute;
+            width: 50px;
+            height: 25px;
+            border: 2px solid #fff;
+            border-radius: 6px;
+            font-size: 9px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 50;
+            color: #fff;
+        }
+        .ing-meat { background: #922b21; }
+        .ing-blood { background: #c0392b; }
+        .ing-guts { background: #6c3483; }
+        .ing-bone { background: #f1c40f; color: #000; }
+        .ing-cmeat { background: #e17055; }
+        .ing-egg { background: #dfe6e9; color: #000; }
+        .ing-milk { background: #ffffff; color: #000; }
+        .ing-cmilk { background: #636e72; }
+        .ing-cowmeat { background: #6c5ce7; }
+
+        /* Кухня и оборудование */
+        .kitchen-floor { width: 100%; height: 100%; position: relative; padding: 10px; display: flex; justify-content: space-around; align-items: center; }
+        .machine {
+            width: 155px;
+            height: 175px;
+            background: #2c3e50;
+            border: 4px solid #bdc3c7;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            text-align: center;
+            gap: 2px;
+        }
+        .machine:hover { border-color: #ff3366; }
+        .machine-count { font-size: 9px; background: #111; padding: 1px 4px; border-radius: 4px; color: #ffcc00; width: 95%; text-align: left; }
+
+        #action-panel { width: 100%; max-width: 900px; margin-top: 10px; display: flex; gap: 8px; }
+        .btn-ui { flex: 1; padding: 12px; font-size: 14px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; color: #fff; background: #34495e; }
+        .btn-ui.active { background: #ff3366; }
+        
+        #customer-deal {
+            position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.95); border: 3px solid #ffcc00; padding: 15px;
+            border-radius: 10px; display: none; flex-direction: column; gap: 8px; width: 320px; z-index: 200; text-align: center;
+        }
+
+        /* КРАСНЫЙ ЭКРАН GAME OVER */
+        #game-over-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(139, 0, 0, 0.95); display: none; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 500; text-align: center;
+        }
+        #game-over-screen h1 { font-size: 45px; color: #fff; text-shadow: 0 0 20px #000; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+        <!-- Панель ресурсов, здоровья (200 ХП), денег и таймера -->
+    <div id="top-bar">
+        <div>💵 Баланс: <span id="money-txt" style="color: #2ecc71;">1000</span> руб.</div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <span>❤️ ТВОЁ ХП:</span>
+            <div id="player-hp-bar"><div id="player-hp-fill" style="width: 100%;"></div></div>
+            <span id="player-hp-txt">200/200</span>
+        </div>
+        <div id="time-display">🌓 <span id="phase-txt">НОЧЬ</span> (<span id="timer-txt">45</span>с)</div>
+        <div>🪵 Доски: <span id="wood-txt" style="color: #3498db;">5</span> шт.</div>
+    </div>
+
+    <!-- Большой Игровой Мир -->
+    <div id="game-world">
+        
+        <!-- ЭКРАН ПОРАЖЕНИЯ (GAME OVER) -->
+        <div id="game-over-screen">
+            <h1>ВЫ ПРОИГРАЛИ</h1>
+            <p style="font-size: 18px; margin-bottom: 20px;">Зомби прорвали оборону и сожрали вас!</p>
+            <button class="btn-ui" style="background: #fff; color: #922b21; max-width: 200px;" onclick="closeGameOver()">Начать заново</button>
+        </div>
+        
+        <!-- ВОЕННАЯ ЗОНА: ОБОРОНА ЛАВКИ (Вид сверху) -->
+        <div id="defense-zone" class="game-zone">
+            <!-- 4 Окна по всей верхней стене -->
+            <div class="windows-row">
+                <div class="window-box" id="win-0" onclick="clickWindow(0)">
+                    <span>ОКНО 1</span>
+                    <div class="hp-bar"><div id="win-hp-0" class="w-hp-fill"></div></div>
+                </div>
+                <div class="window-box" id="win-1" onclick="clickWindow(1)">
+                    <span>ОКНО 2</span>
+                    <div class="hp-bar"><div id="win-hp-1" class="w-hp-fill"></div></div>
+                </div>
+                <div class="window-box" id="win-2" onclick="clickWindow(2)">
+                    <span>ОКНО 3</span>
+                    <div class="hp-bar"><div id="win-hp-2" class="w-hp-fill"></div></div>
+                </div>
+                <div class="window-box" id="win-3" onclick="clickWindow(3)">
+                    <span>ОКНО 4</span>
+                    <div class="hp-bar"><div id="win-hp-3" class="w-hp-fill"></div></div>
+                </div>
+            </div>
+
+            <!-- Контейнеры для зомби и трупов -->
+            <div id="zombies-container"></div>
+            <div id="corpses-container"></div>
+        </div>
+
+        <!-- КУХОННАЯ ЗОНА: ПРОИЗВОДСТВО ПИРОГОВ -->
+        <div id="kitchen-zone" class="game-zone">
+            <div class="kitchen-floor">
+                <!-- Склад 9 видов ингредиентов -->
+                <div class="machine" style="cursor: default; width: 175px;">
+                    🎒 ТВОЙ СКЛАД
+                    <div class="machine-count" style="color:#27ae60;">🍖 Гнилое мясо: <span id="r-meat">0</span></div>
+                    <div class="machine-count" style="color:#e74c3c;">🩸 Свежая кровь: <span id="r-blood">0</span></div>
+                    <div class="machine-count" style="color:#9b59b6;">🔮 Потроха: <span id="r-guts">0</span></div>
+                    <div class="machine-count" style="color:#f1c40f;">Bone Золотая кость: <span id="r-bone">0</span></div>
+                    <div class="machine-count" style="color:#ff7675;">🍗 Куриное мясо: <span id="r-cmeat">0</span></div>
+                    <div class="machine-count" style="color:#dfe6e9;">🥚 Яйцо: <span id="r-egg">0</span></div>
+                    <div class="machine-count" style="color:#ffffff;">🥛 Молоко: <span id="r-milk">0</span></div>
+                    <div class="machine-count" style="color:#a4b0be;">🧋 Шоколадное: <span id="r-cmilk">0</span></div>
+                    <div class="machine-count" style="color:#6c5ce7;">🥩 Коровье мясо: <span id="r-cowmeat">0</span></div>
+                </div>
+                
+                <!-- Агрегаты кухни -->
+                <div class="machine" onclick="mixPie()">
+                    🥣 МИКСЕР (ЛЮБЫЕ 6)
+                    <div class="machine-count" style="color: #00ffcc;">Загружено: <span id="mix-total">0</span> / 6</div>
+                    <div class="machine-count">Готовых начинок: <span id="inv-mix-txt">0</span> шт.</div>
+                    <div style="font-size: 9px; color:#aaa; padding: 3px;">Жми, чтобы автоматически сгрузить 6 любых предметов со склада!</div>
+                </div>
+                
+                <div class="machine" onclick="bakePie()">
+                    🔥 ПЕЧЬ
+                    <div class="machine-count">Сырых начинок: <span id="inv-raw-txt">0</span></div>
+                    <div class="machine-count" style="color: #ff9900;">Испечено пирогов: <span id="inv-baked-txt">0</span></div>
+                </div>
+                
+                <div class="machine" onclick="putOnShowcase()">
+                    🏪 ВИТРИНА МАГАЗИНА
+                    <div class="machine-count" style="color: #2ecc71;">В продаже: <span id="inv-sale-txt">0</span> шт.</div>
+                    <div class="machine-count">Ценность партии: <span id="pie-val-txt">0</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ДИАЛОГ ТОРГА С ПОКУПАТЕЛЕМ -->
+        <div id="customer-deal">
+            <h3 style="color: #ffcc00; margin-bottom: 5px;">👥 Покупатель у кассы</h3>
+            <p id="deal-text">Я хочу купить пирог за 100 рублей.</p>
+            <div style="display: flex; gap: 5px; margin-top: 5px;">
+                <button class="btn-ui" style="padding: 8px; font-size: 11px; background: #27ae60;" onclick="dealSell()">Продать</button>
+                <button class="btn-ui" style="padding: 8px; font-size: 11px; background: #e67e22;" onclick="dealMore()">Попросить больше</button>
+                <button class="btn-ui" style="padding: 8px; font-size: 11px; background: #c0392b;" onclick="dealLess()">Скинуть цену</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ПАНЕЛЬ УПРАВЛЕНИЯ -->
+    <div id="action-panel">
+        <button class="btn-ui" style="background: #2980b9; box-shadow: 0 4px #1c5982;" onclick="buyWood()">🪵 Купить доски (50 руб.)</button>
+        
+        <button id="tool-stick" class="btn-ui active" onclick="selectTool('stick')">🪵 Палка (Атака)</button>
+        <button id="tool-hammer" class="btn-ui" onclick="selectTool('hammer')">🔨 Молот (Починка окон)</button>
+        <button class="btn-ui" style="background: #7f8c8d;" onclick="triggerReset()">⚠️ Сбросить прогресс</button>
+    </div>
+
+<script>
+// Глобальный объект сохранения с полной поддержкой 9 видов предметов
+let saveState = {
+    money: 1000,
+    wood: 5,
+    playerHp: 200,
+    ing_meat: 0, ing_blood: 0, ing_guts: 0, ing_bone: 0,
+    ing_cmeat: 0, ing_egg: 0, ing_milk: 0, ing_cmilk: 0, ing_cowmeat: 0,
+    mixedPies: 0,
+    bakedPies: 0,
+    piesOnSale: 0,
+    pieValueScore: 0,
+    activeTool: 'stick'
+};
+
+const loadedData = localStorage.getItem('horrorBakerySaveV3');
+if (loadedData) { saveState = JSON.parse(loadedData); }
+
+const windowConfigs = [
+    { hp: 100, x: 100 }, { hp: 100, x: 320 },
+    { hp: 100, x: 540 }, { hp: 100, x: 760 }
+];
+
+let activeZombies = [];
+let droppedCorpses = [];
+let currentPhase = 'NIGHT';
+let phaseTimer = 45;
+let currentDealPrice = 0;
+let isGameOver = false;
+
+function saveProgress() {
+    localStorage.setItem('horrorBakerySaveV3', JSON.stringify(saveState));
+}
+</script>
+<script>
+const moneyTxt = document.getElementById('money-txt');
+const woodTxt = document.getElementById('wood-txt');
+const phaseTxt = document.getElementById('phase-txt');
+const timerTxt = document.getElementById('timer-txt');
+const zContainer = document.getElementById('zombies-container');
+const cContainer = document.getElementById('corpses-container');
+const dZone = document.getElementById('defense-zone');
+const kZone = document.getElementById('kitchen-zone');
+
+function selectTool(tool) {
+    if (isGameOver) return;
+    saveState.activeTool = tool;
+    document.getElementById('tool-stick').classList.toggle('active', tool === 'stick');
+    document.getElementById('tool-hammer').classList.toggle('active', tool === 'hammer');
+    saveProgress();
+}
+
+// Появление зомби (Обычные, быстрые, жирные + боссы Курица и Корова)
+function spawnNightZombie() {
+    if (currentPhase !== 'NIGHT' || isGameOver) return;
+    
+    const targetWinIdx = Math.floor(Math.random() * 4);
+    const winX = windowConfigs[targetWinIdx].x;
+    
+    const rand = Math.random();
+    let type = 'normal';
+    let hp = 3;
+    let speed = 1.3;
+    let className = 'zmb-normal';
+    
+    if (rand < 0.08) {
+        type = 'cow'; // БОСС ЗОМБИ-КОРОВА
+        hp = 25;
+        speed = 0.5;
+        className = 'zmb-cow';
+    } else if (rand < 0.18) {
+        type = 'chicken'; // БОСС ЗОМБИ-КУРИЦА
+        hp = 7;
+        speed = 2.8;
+        className = 'zmb-chicken';
+    } else if (rand < 0.40) {
+        type = 'fast';
+        hp = 2;
+        speed = 2.1;
+        className = 'zmb-fast';
+    } else if (rand < 0.60) {
+        type = 'guts';
+        hp = 6;
+        speed = 0.9;
+        className = 'zmb-guts';
+    } else if (rand < 0.70) {
+        type = 'gold';
+        hp = 4;
+        speed = 1.5;
+        className = 'zmb-gold';
+    }
+
+    activeZombies.push({
+        id: Date.now() + Math.random(),
+        x: winX - 20,
+        y: -40,
+        hp: hp,
+        speed: speed,
+        type: type,
+        className: className,
+        targetWindow: targetWinIdx,
+        inside: false
+    });
+    renderEntities();
+}
+
+// Ежесекундный урон по игроку, если зомби зашли за линию окон внутрь
+setInterval(() => {
+    if (currentPhase === 'NIGHT' && !isGameOver) {
+        let insideCount = 0;
+        activeZombies.forEach(z => { if (z.inside) insideCount++; });
+        
+        if (insideCount > 0) {
+            // Каждый прорвавшийся зомби отнимает у игрока по 5 ХП в секунду
+            saveState.playerHp = Math.max(0, saveState.playerHp - (insideCount * 5));
+            updateUI();
+            
+            if (saveState.playerHp <= 0) {
+                triggerGameOver();
+            }
+        }
+    }
+}, 1000);
+
+// Постоянное обновление позиций зомби (60 FPS)
+function gameLoopUpdate() {
+    if (currentPhase === 'NIGHT' && !isGameOver) {
+        activeZombies.forEach(z => {
+            const win = windowConfigs[z.targetWindow];
+            if (!z.inside) {
+                if (z.y < 35) {
+                    z.y += z.speed;
+                } else {
+                    if (win.hp > 0) {
+                        // Босс-корова разносит окна в 3 раза быстрее обычных
+                        let damage = (z.type === 'cow') ? 0.6 : 0.2;
+                        win.hp = Math.max(0, win.hp - damage);
+                        updateWindowBars();
+                    } else {
+                        // Окно полностью выбито — зомби идет внутрь лавки!
+                        z.inside = true;
+                    }
+                }
+            } else {
+                // Движение внутри магазина вниз к игроку
+                z.y += z.speed * 0.8;
+                z.x += Math.sin(z.y / 15) * 1.3;
+                if (z.y > 410) z.y = 410; // Достигают финальной черты
+            }
+        });
+        renderEntities();
+    }
+}
+setInterval(gameLoopUpdate, 1000 / 60);
+
+function clickWindow(idx) {
+    if (saveState.activeTool === 'hammer' && saveState.wood > 0 && !isGameOver) {
+        if (windowConfigs[idx].hp < 100) {
+            windowConfigs[idx].hp = Math.min(100, windowConfigs[idx].hp + 25);
+            saveState.wood--;
+            updateWindowBars();
+            updateUI();
+            saveProgress();
+        }
+    }
+}
+
+function hitZombie(id, event) {
+    event.stopPropagation();
+    if (saveState.activeTool !== 'stick' || isGameOver) return;
+    
+    const zIdx = activeZombies.findIndex(z => z.id === id);
+    if (zIdx === -1) return;
+    
+    const z = activeZombies[zIdx];
+    z.hp--;
+    
+    const token = document.getElementById(`zmb-${id}`);
+    if (token) {
+        token.style.transform = 'scale(1.2)';
+        setTimeout(() => { if (token) token.style.transform = 'scale(1)'; }, 60);
+        token.innerText = z.type === 'cow' ? `🐮 ${z.hp}` : z.type === 'chicken' ? `🐔 ${z.hp}` : `💀 ${z.hp}`;
+    }
+
+    if (z.hp <= 0) {
+        let lootItems = [];
+        if (z.type === 'normal') lootItems.push('meat');
+        if (z.type === 'fast') lootItems.push('blood');
+        if (z.type === 'guts') lootItems.push('guts');
+        if (z.type === 'gold') lootItems.push('bone');
+        
+        // Лут с Курицы-Босса: куриное мясо и яйцо
+        if (z.type === 'chicken') lootItems.push('cmeat', 'egg');
+        // Лут с Коровы-Босса: молоко, шоколадное молоко и коровье мясо
+        if (z.type === 'cow') lootItems.push('milk', 'cmilk', 'cowmeat');
+        
+        // Спавним выпавший лут на полу
+        lootItems.forEach((loot, i) => {
+            droppedCorpses.push({
+                type: loot,
+                x: z.x + (i * 18),
+                y: Math.min(z.y, 400)
+            });
+        });
+
+        activeZombies.splice(zIdx, 1);
+        renderEntities();
+    }
+}
+
+function collectCorpse(idx) {
+    if (isGameOver) return;
+    const item = droppedCorpses[idx];
+    saveState['ing_' + item.type]++; // Добавляем на склад
+    
+    droppedCorpses.splice(idx, 1);
+    updateUI();
+    renderEntities();
+    saveProgress();
+}
+
+function renderEntities() {
+    zContainer.innerHTML = '';
+    activeZombies.forEach(z => {
+        const div = document.createElement('div');
+        div.id = `zmb-${z.id}`;
+        div.className = `zombie-token ${z.className}`;
+        div.style.left = z.x + 'px';
+        div.style.top = z.y + 'px';
+        div.innerText = z.type === 'cow' ? `🐮 ${z.hp}` : z.type === 'chicken' ? `🐔 ${z.hp}` : `💀 ${z.hp}`;
+        div.onmousedown = (e) => hitZombie(z.id, e);
+        zContainer.appendChild(div);
+    });
+
+    cContainer.innerHTML = '';
+    droppedCorpses.forEach((c, idx) => {
+        const div = document.createElement('div');
+        let icon = '🍖'; let cls = 'ing-meat';
+        if (c.type === 'blood') { icon = '🩸'; cls = 'ing-blood'; }
+        if (c.type === 'guts') { icon = '🔮'; cls = 'ing-guts'; }
+        if (c.type === 'bone') { icon = '🦴'; cls = 'ing-bone'; }
+        if (c.type === 'cmeat') { icon = '🍗'; cls = 'ing-cmeat'; }
+        if (c.type === 'egg') { icon = '🥚'; cls = 'ing-egg'; }
+        if (c.type === 'milk') { icon = '🥛'; cls = 'ing-milk'; }
+        if (c.type === 'cmilk') { icon = '🧋'; cls = 'ing-cmilk'; }
+        if (c.type === 'cowmeat') { icon = '🥩'; cls = 'ing-cowmeat'; }
+        
+        div.className = `meat-token ${cls}`;
+        div.style.left = c.x + 'px';
+        div.style.top = c.y + 'px';
+        div.innerText = icon;
+        div.onmousedown = () => collectCorpse(idx);
+        cContainer.appendChild(div);
+    });
+}
+
+function updateWindowBars() {
+    for (let i = 0; i < 4; i++) {
+        document.getElementById(`win-hp-${i}`).style.width = windowConfigs[i].hp + '%';
+    }
+}
+
+function triggerGameOver() {
+    isGameOver = true;
+    document.getElementById('game-over-screen').style.display = 'flex';
+}
+
+function closeGameOver() {
+    localStorage.removeItem('horrorBakerySaveV3');
+    location.reload(); // Перезагружаем страницу для полного чистого сброса
+}
+
+setInterval(spawnNightZombie, 2500);
+</script>
+<script>
+    function buyWood() {
+    if (isGameOver) return;
+    
+    if (saveState.money >= 50) {
+        saveState.money -= 50;
+        saveState.wood++;
+        updateUI();
+        saveProgress();
+    } else {
+        alert("Не хватает денег на доски! Продай больше пирогов.");
+    }
+}
+
+// Автоматический таймер смены Дня и Ночи
+setInterval(() => {
+    if (isGameOver) return;
+    
+    phaseTimer--;
+    if (phaseTimer <= 0) {
+        if (currentPhase === 'NIGHT') {
+            currentPhase = 'DAY';
+            phaseTimer = 35; // День длится 35 секунд
+            activeZombies = []; // Очищаем поле от выживших зомби утром
+            renderEntities();
+            dZone.style.display = 'none';
+            kZone.style.display = 'block';
+            startDayTrading();
+        } else {
+            currentPhase = 'NIGHT';
+            phaseTimer = 45; // Ночь длится 45 секунд
+            dZone.style.display = 'block';
+            kZone.style.display = 'none';
+            document.getElementById('customer-deal').style.display = 'none';
+        }
+    }
+    updateUI();
+}, 1000);
+
+// --- КУХОННАЯ ЛОГИКА (СТАНКИ И СКЛАД) ---
+
+// Массив с ключами всех 9 ингредиентов для удобного перебора
+const allIngredients = ['meat', 'blood', 'guts', 'bone', 'cmeat', 'egg', 'milk', 'cmilk', 'cowmeat'];
+
+// Ценность каждого ингредиента для финальной стоимости пирога
+const ingredientPrices = {
+    meat: 15, blood: 25, guts: 40, bone: 60,
+    cmeat: 50, egg: 30, milk: 45, cmilk: 65, cowmeat: 80
+};
+
+// Сборка пирога в Миксере (автоматически собирает любые 6 предметов со склада)
+function mixPie() {
+    if (isGameOver) return;
+    
+    // Считаем, сколько всего предметов сейчас есть на складе
+    let totalStock = 0;
+    allIngredients.forEach(ing => { totalStock += saveState['ing_' + ing]; });
+    
+    if (totalStock < 6) {
+        alert("Недостаточно ингредиентов на складе! Нужно любые 6 штук.");
+        return;
+    }
+    
+    let collectedCount = 0;
+    let currentPieValue = 0;
+    
+    // Перебираем склад и забираем 6 любых предметов по очереди
+    for (let i = 0; i < allIngredients.length; i++) {
+        const ingKey = allIngredients[i];
+        while (saveState['ing_' + ingKey] > 0 && collectedCount < 6) {
+            saveState['ing_' + ingKey]--;
+            currentPieValue += ingredientPrices[ingKey];
+            collectedCount++;
+        }
+        if (collectedCount === 6) break;
+    }
+    
+    saveState.mixedPies++;
+    // Добавляем ценность этой начинки к общему результату
+    saveState.pieValueScore += currentPieValue; 
+    
+    updateUI();
+    saveProgress();
+}
+
+// Запекание в Печи
+function bakePie() {
+    if (saveState.mixedPies > 0 && !isGameOver) {
+        saveState.mixedPies--;
+        saveState.bakedPies++;
+        updateUI();
+        saveProgress();
+    }
+}
+
+// Выставление пирогов на Витрину магазина
+function putOnShowcase() {
+    if (saveState.bakedPies > 0 && !isGameOver) {
+        saveState.bakedPies--;
+        saveState.piesOnSale++;
+        updateUI();
+        saveProgress();
+    }
+}
+
+// --- СИСТЕМА ДНЕВНОГО ТОРГА С КЛИЕНТАМИ ---
+let dealActive = false;
+
+function startDayTrading() {
+    if (currentPhase !== 'DAY' || saveState.piesOnSale <= 0 || isGameOver) return;
+    
+    dealActive = true;
+    
+    // Базовая цена зависит от средней ценности ингредиентов в партии пирогов + случайная наценка
+    const averagePieWorth = Math.floor(saveState.pieValueScore / saveState.piesOnSale) || 100;
+    currentDealPrice = Math.floor(averagePieWorth * (0.8 + Math.random() * 0.5)); 
+    
+    document.getElementById('deal-text').innerText = `Я хочу купить твой пирог! Предлагаю за него ${currentDealPrice} руб.`;
+    document.getElementById('customer-deal').style.display = 'flex';
+}
+
+// Кнопка: Продать (согласиться на условия клиента)
+function dealSell() {
+    if (!dealActive || saveState.piesOnSale <= 0) return;
+    
+    saveState.money += currentDealPrice;
+    saveState.piesOnSale--;
+    
+    // Снижаем общую ценность витрины пропорционально
+    if (saveState.piesOnSale === 0) saveState.pieValueScore = 0;
+    
+    endDeal();
+}
+
+// Кнопка: Попросить больше (рискованный)
+function dealMore() {
+    if (!dealActive) return;
+    
+    // Шанс 50%, что покупатель согласится заплатить на 30% больше
+    if (Math.random() > 0.5) {
+        currentDealPrice = Math.floor(currentDealPrice * 1.3);
+        document.getElementById('deal-text').innerText = `Ладно, убедил, пахнет вкусно! Держи ${currentDealPrice} руб.`;
+    } else {
+        // Клиент считает, что его пытаются обмануть, и уходит без покупки
+        document.getElementById('deal-text').innerText = `Что?! За такие деньги ешь это сам! Я ухожу.`;
+        setTimeout(endDeal, 1200);
+        return;
+    }
+}
+
+// Кнопка: Скинуть цену (гарантированная продажа)
+function dealLess() {
+    if (!dealActive) return;
+    
+    currentDealPrice = Math.floor(currentDealPrice * 0.85); // Скидка 15%
+    document.getElementById('deal-text').innerText = `Ух ты, скидочка! За ${currentDealPrice} руб. забираю с радостью!`;
+}
+
+function endDeal() {
+    document.getElementById('customer-deal').style.display = 'none';
+    dealActive = false;
+    updateUI();
+    saveProgress();
+    
+    // Через 3.5 секунды к прилавку подходит новый покупатель
+    setTimeout(startDayTrading, 3500);
+}
+
+// --- ИНТЕРФЕЙС И ПОЛНЫЙ СБРОС ---
+function updateUI() {
+    moneyTxt.innerText = saveState.money;
+    woodTxt.innerText = saveState.wood;
+    phaseTxt.innerText = currentPhase === 'NIGHT' ? '🔥 НОЧЬ (ОБОРОНА)' : '☀️ ДЕНЬ (КУХНЯ)';
+    timerTxt.innerText = phaseTimer;
+    
+    // Обновление здоровья на панели управления
+    document.getElementById('player-hp-fill').style.width = (saveState.playerHp / 2) + '%';
+    document.getElementById('player-hp-txt').innerText = saveState.playerHp + '/200';
+    
+    // Обновление складов 9 ресурсов
+    document.getElementById('r-meat').innerText = saveState.ing_meat;
+    document.getElementById('r-blood').innerText = saveState.ing_blood;
+    document.getElementById('r-guts').innerText = saveState.ing_guts;
+    document.getElementById('r-bone').innerText = saveState.ing_bone;
+    document.getElementById('r-cmeat').innerText = saveState.ing_cmeat;
+    document.getElementById('r-egg').innerText = saveState.ing_egg;
+    document.getElementById('r-milk').innerText = saveState.ing_milk;
+    document.getElementById('r-cmilk').innerText = saveState.ing_cmilk;
+    document.getElementById('r-cowmeat').innerText = saveState.ing_cowmeat;
+    
+    // Обновление кухонных счетчиков
+    let totalInMixer = saveState.ing_meat + saveState.ing_blood + saveState.ing_guts + saveState.ing_bone + saveState.ing_cmeat + saveState.ing_egg + saveState.ing_milk + saveState.ing_cmilk + saveState.ing_cowmeat;
+    document.getElementById('mix-total').innerText = Math.min(totalInMixer, 6);
+    document.getElementById('inv-mix-txt').innerText = saveState.mixedPies;
+    document.getElementById('inv-raw-txt').innerText = saveState.mixedPies;
+    document.getElementById('inv-baked-txt').innerText = saveState.bakedPies;
+    document.getElementById('inv-sale-txt').innerText = saveState.piesOnSale;
+    document.getElementById('pie-val-txt').innerText = saveState.pieValueScore + ' руб';
+}
+
+function triggerReset() {
+    if (confirm('Внимание! Вы полностью обнулите лавку, деньги, ХП и весь инвентарь ингредиентов. Сбросить прогресс?')) {
+        localStorage.removeItem('horrorBakerySaveV3');
+        location.reload();
+    }
+}
+
+// Запуск стартовых настроек игры
+updateWindowBars();
+updateUI();
+renderEntities();
+</script>
+</body>
+</html>

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Plinko Casino</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            margin: 0; padding: 15px;
+            display: flex; flex-direction: column; align-items: center;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            color: #ff2a5f;
+            text-shadow: 0 0 12px rgba(255, 42, 95, 0.4);
+            margin-bottom: 10px;
+            font-size: 1.6rem;
+            text-align: center;
+        }
+
+        /* Главный контейнер игры */
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+            max-width: 450px;
+        }
+                /* Панель баланса и ставок */
+        .ui-panel {
+            background-color: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 15px;
+            width: 100%;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .balance-box {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #4ade80;
+            text-align: center;
+            background: #0f172a;
+            padding: 8px;
+            border-radius: 8px;
+        }
+
+        .btn {
+            background-color: #ff2a5f;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .btn:hover { background-color: #e01f50; }
+
+        /* Кнопка бесплатного пополнения */
+        .btn-free {
+            background-color: #0ea5e9;
+        }
+        .btn-free:hover { background-color: #0284c7; }
+        .btn-free:disabled {
+            background-color: #475569;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* Настройки игрового холста Plinko */
+        canvas {
+            background-color: #111827;
+            border: 2px solid #334155;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            max-width: 100%;
+        }
+    </style>
+</head>
+<body>
+        <div class="game-container">
+        <h1>2D Plinko Casino</h1>
+
+        <!-- Игровой холст для отрисовки физики -->
+        <canvas id="plinko-canvas" width="400" height="500"></canvas>
+
+        <!-- Интерфейс управления -->
+        <div class="ui-panel">
+            <div class="balance-box">Баланс: <span id="balance-value">500</span>$</div>
+            
+            <!-- Кнопка бесплатного получения 100 монет -->
+            <button class="btn btn-free" id="free-money-btn" onclick="getFreeMoney()">🎁 +100 монет (Бесплатно)</button>
+            
+            <div style="display: flex; gap: 10px; align-items: center; margin-top: 5px;">
+                <span style="font-weight: bold; font-size: 0.9rem; min-width: 50px;">Ставка:</span>
+                <input type="number" id="bet-input" value="10" min="1" style="width: 100%; background: #0f172a; border: 1px solid #475569; color: white; padding: 10px; border-radius: 8px; font-weight: bold; font-size: 1rem;">
+            </div>
+
+            <button class="btn" onclick="dropBall()">🔴 Запустить шарик</button>
+        </div>
+    </div>
+
+    <script>
+                const canvas = document.getElementById('plinko-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Переменные экономики
+        let balance = 500;
+        let trashCooldown = false; // Переменная для таймера кнопки
+
+        // Массивы для физических объектов Плинко
+        const pegs = [];
+        const balls = [];
+        const buckets = [];
+
+        // Настройки сетки Plinko (пирамиды колышков)
+        const rows = 9; // Сколько рядов колышков сверху вниз
+        const pegRadius = 4; // Размер точки, от которой отскакивает шарик
+        const ballRadius = 7; // Размер падающего шарика
+
+        // Система бесплатных 100 монет с задержкой в 5 секунд
+        function getFreeMoney() {
+            const btn = document.getElementById('free-money-btn');
+            btn.disabled = true;
+            let secondsLeft = 5;
+
+            // Запускаем визуальный отсчет на кнопке
+            btn.innerText = `⏳ Ожидание... (${secondsLeft}с)`;
+            
+            const timer = setInterval(() => {
+                secondsLeft--;
+                if (secondsLeft > 0) {
+                    btn.innerText = `⏳ Ожидание... (${secondsLeft}с)`;
+                } else {
+                    // Время вышло: даем деньги и включаем кнопку обратно
+                    clearInterval(timer);
+                    balance += 100;
+                    document.getElementById('balance-value').innerText = balance;
+                    btn.disabled = false;
+                    btn.innerText = '🎁 +100 монет (Бесплатно)';
+                }
+            }, 1000);
+        }
+                // Множители для 10 нижних лунок (от краев к центру)
+        const multiValues = [5, 2.5, 1.2, 0.5, 0.2, 0.2, 0.5, 1.2, 2.5, 5];
+
+        // 1. Создаем пирамиду колышков Plinko
+        for (let i = 0; i < rows; i++) {
+            const count = i + 3; // Количество колышков в текущем ряду
+            const y = 60 + i * 40; // Расстояние между рядами по вертикали
+            
+            for (let j = 0; j < count; j++) {
+                // Выравниваем каждый ряд строго по центру холста
+                const x = canvas.width / 2 + (j - (count - 1) / 2) * 36;
+                pegs.push({ x: x, y: y });
+            }
+        }
+
+        // 2. Создаем нижние ячейки (лунки), куда будут падать шарики
+        const bucketCount = multiValues.length;
+        const bucketWidth = canvas.width / bucketCount;
+        const bucketY = canvas.height - 40; // Высота расположения ячеек
+
+        for (let i = 0; i < bucketCount; i++) {
+            buckets.push({
+                x: i * bucketWidth,
+                y: bucketY,
+                width: bucketWidth,
+                height: 40,
+                multiplier: multiValues[i]
+            });
+        }
+                // Функция запуска нового шарика сверху
+        function dropBall() {
+            const betInput = document.getElementById('bet-input');
+            const bet = parseInt(betInput.value);
+
+            // Проверяем, правильная ли ставка
+            if (isNaN(bet) || bet <= 0) {
+                alert('Пожалуйста, введите корректную сумму ставки!');
+                return;
+            }
+
+            // Проверяем, хватает ли денег на балансе
+            if (balance < bet) {
+                alert('Недостаточно средств на балансе! Возьмите бесплатные монеты.');
+                return;
+            }
+
+            // Списываем ставку из кошелька
+            balance -= bet;
+            document.getElementById('balance-value').innerText = balance;
+
+            // Спавним шарик вверху по центру со случайным микро-сдвигом влево или вправо
+            balls.push({
+                x: canvas.width / 2 + (Math.random() * 4 - 2),
+                y: 20,
+                vx: 0, // Начальная скорость по горизонтали
+                vy: 0, // Начальная скорость по вертикали
+                bet: bet // Запоминаем ставку шарика, чтобы правильно умножить её внизу
+            });
+        }
+                // Функция просчета физики движения шариков
+        function updatePhysics() {
+            const gravity = 0.16; // Сила притяжения шарика к низу холста
+            const bounce = 0.45;  // Эластичность (насколько сильно отскакивает шарик)
+
+            for (let i = balls.length - 1; i >= 0; i--) {
+                let ball = balls[i];
+
+                // Применяем гравитацию и обновляем координаты
+                ball.vy += gravity;
+                ball.x += ball.vx;
+                ball.y += ball.vy;
+
+                // Защита от вылета шарика за левую или правую границы холста
+                if (ball.x - ballRadius < 0) {
+                    ball.x = ballRadius; ball.vx *= -bounce;
+                } else if (ball.x + ballRadius > canvas.width) {
+                    ball.x = canvas.width - ballRadius; ball.vx *= -bounce;
+                }
+
+                // Столкновение колышков с падающим шариком
+                for (let j = 0; j < pegs.length; j++) {
+                    let peg = pegs[j];
+                    let dx = ball.x - peg.x;
+                    let dy = ball.y - peg.y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+
+                    // Если расстояние меньше суммы радиусов — произошел удар
+                    if (dist < ballRadius + pegRadius) {
+                        // Вычисляем угол и вектор отскока
+                        let nx = dx / dist;
+                        let ny = dy / dist;
+                        let dot = ball.vx * nx + ball.vy * ny;
+
+                        // Сдвигаем шарик наружу колышка во избежание застревания
+                        ball.x = peg.x + nx * (ballRadius + pegRadius);
+                        ball.y = peg.y + ny * (ballRadius + pegRadius);
+
+                        // Изменяем скорости с учетом отскока и добавляем каплю случайности
+                        ball.vx = (ball.vx - 2 * dot * nx) * bounce + (Math.random() * 0.4 - 0.2);
+                        ball.vy = (ball.vy - 2 * dot * ny) * bounce;
+                    }
+                }
+
+                // Проверка: залетел ли шарик в нижние лунки выигрыша
+                if (ball.y + ballRadius >= canvas.height - 40) {
+                    // Ищем, в какую именно по счету лунку попал шарик
+                    for (let b = 0; b < buckets.length; b++) {
+                        let bucket = buckets[b];
+                        if (ball.x >= bucket.x && ball.x <= bucket.x + bucket.width) {
+                            // Рассчитываем выигрыш (ставка умноженная на множитель ячейки)
+                            let prize = Math.floor(ball.bet * bucket.multiplier);
+                            balance += prize;
+                            document.getElementById('balance-value').innerText = balance;
+                            break;
+                        }
+                    }
+                    // Удаляем отработавший шарик из массива
+                    balls.splice(i, 1);
+                }
+            }
+        }
+                // Функция отрисовки всех элементов игры на холсте Canvas
+        function draw() {
+            // Очищаем холст перед каждым новым кадром
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Рисуем нижние лунки (бакеты) с множителями
+            for (let i = 0; i < buckets.length; i++) {
+                let b = buckets[i];
+                
+                // Делаем градиент цвета: края красные (опасные/крутые), центр синий
+                if (b.multiplier >= 2.5) ctx.fillStyle = '#ff2a5f';
+                else if (b.multiplier >= 1) ctx.fillStyle = '#f59e0b';
+                else ctx.fillStyle = '#1e3a8a';
+
+                // Рисуем прямоугольник лунки
+                ctx.fillRect(b.x + 2, b.y, b.width - 4, b.height);
+
+                // Пишем текст множителя внутри лунки
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 11px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(`x${b.multiplier}`, b.x + b.width / 2, b.y + 24);
+            }
+
+            // 2. Рисуем белые колышки (пины), о которые бьются шарики
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < pegs.length; i++) {
+                ctx.beginPath();
+                ctx.arc(pegs[i].x, pegs[i].y, pegRadius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 3. Рисуем все летящие шарики Plinko красным неоновым цветом
+            ctx.fillStyle = '#ef4444';
+            for (let i = 0; i < balls.length; i++) {
+                ctx.beginPath();
+                ctx.arc(balls[i].x, balls[i].y, ballRadius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+                // Главный игровой цикл (60 кадров в секунду)
+        function gameLoop() {
+            updatePhysics(); // Считаем движение и отскоки
+            draw();          // Рисуем графику
+            requestAnimationFrame(gameLoop); // Запускаем следующий кадр
+        }
+
+        // Запуск анимации при загрузке страницы
+        gameLoop();
+    </script>
+</body>
+</html>

@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Магнат Электроники</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            margin: 0; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+            user-select: none;
+        }
+
+        h1, h2, h3 {
+            color: #38bdf8;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
+            margin-top: 0;
+        }
+
+        #selection-screen {
+            width: 100%; max-width: 1000px; text-align: center;
+        }
+
+        .hub-panel {
+            background-color: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-around;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .money-text {
+            font-size: 1.4rem; font-weight: bold; color: #4ade80;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px; margin-top: 15px;
+        }
+
+        .item-card {
+            background-color: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 15px; cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .item-card:hover {
+            transform: translateY(-4px);
+            border-color: #38bdf8;
+            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.15);
+        }
+                .item-icon {
+            font-size: 2.5rem; margin-bottom: 8px;
+        }
+
+        .item-name {
+            font-size: 1rem; font-weight: bold;
+        }
+
+        #crafting-screen {
+            display: none;
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .craft-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .workbench {
+            display: flex;
+            gap: 20px;
+            background-color: #1e293b;
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .workbench { flex-direction: column; }
+        }
+
+        .blueprint-zone {
+            flex: 1.5;
+            background-color: #0f172a;
+            border: 2px dashed #475569;
+            border-radius: 12px;
+            min-height: 280px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 15px;
+            align-content: center;
+            justify-content: center;
+        }
+                .slot {
+            width: 90px;
+            height: 90px;
+            border: 2px solid #334155;
+            background-color: rgba(30, 41, 59, 0.5);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            text-align: center;
+            color: #64748b;
+            padding: 4px;
+            box-sizing: border-box;
+        }
+
+        .slot.active-target {
+            border-color: #f59e0b;
+            color: #f59e0b;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.3);
+        }
+
+        .slot.installed {
+            border-color: #10b981;
+            background-color: rgba(16, 185, 129, 0.1);
+            color: #10b981;
+            font-weight: bold;
+        }
+
+        .slot-icon {
+            font-size: 1.5rem;
+            margin-bottom: 2px;
+        }
+
+        .inventory-zone {
+            flex: 1;
+            background-color: #111827;
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 320px;
+            overflow-y: auto;
+        }
+
+        .part-card {
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        .part-card.locked {
+            opacity: 0.3;
+            cursor: not-allowed;
+            border-style: dotted;
+        }
+
+        .btn {
+            background-color: #334155;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn:hover { background-color: #475569; }
+        .btn-back { background-color: #ef4444; }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #1e293b;
+            border: 3px solid #38bdf8;
+            border-radius: 16px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            z-index: 100;
+            width: 85%; max-width: 450px;
+        }
+    </style>
+</head>
+<body>
+        <!-- ГЛАВНЫЙ ЭКРАН СЕРВИСНОГО ЦЕНТРА -->
+    <div id="selection-screen">
+        <h1>2D Магнат Электроники</h1>
+        
+        <!-- Панель управления, баланс и склад запчастей -->
+        <div class="hub-panel">
+            <div>
+                <h3>Ваш баланс</h3>
+                <div class="money-text" id="money-display">100$</div>
+            </div>
+            <div>
+                <h3>Детали на складе</h3>
+                <div style="font-size: 0.85rem; text-align: left; line-height: 1.4;">
+                    🟧 DNS (Топовые): <b id="inv-dns-count" style="color: #ff6b00;">0</b> шт.<br>
+                    🟥 М.Видео (Средние): <b id="inv-mvideo-count" style="color: #f87171;">0</b> шт.<br>
+                    🟩 Эльдорадо (Низшие): <b id="inv-eldo-count" style="color: #4ade80;">0</b> шт.
+                </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <button class="btn" style="background-color: #eab308;" onclick="openShopModal()">🛒 Открыть Магазины</button>
+                <button class="btn" style="background-color: #ef4444;" onclick="openTrashModal()">🗑️ Заглянуть в Мусорку</button>
+                <button class="btn" style="background-color: #a855f7;" onclick="generateClient()">🙋‍♂️ Позвать клиента</button>
+            </div>
+        </div>
+
+        <!-- Стенд / Витрина для пассивного дохода -->
+        <div class="hub-panel" style="border-color: #eab308;">
+            <div>
+                <h3 style="color: #eab308;">🏪 Витрина лучших ПК (Пассивный доход)</h3>
+                <p id="showcase-status" style="color: #94a3b8; margin: 5px 0;">Витрина пуста. Соберите компьютер в свободном режиме, чтобы получать 1/20 стоимости!</p>
+                <div id="passive-income-text" style="color: #eab308; font-weight: bold; display: none;"></div>
+            </div>
+        </div>
+
+        <p style="color: #94a3b8; font-weight: bold; margin-top: 20px;">Свободный режим (нужно купить детали в магазинах):</p>
+        <div class="grid-container" id="items-grid"></div>
+    </div>
+        <!-- ЭКРАН ВЕРСТАКА (СБОРКА И РЕМОНТ) -->
+    <div id="crafting-screen">
+        <div class="craft-header">
+            <h2 id="craft-title">Рабочий стол</h2>
+            <button class="btn btn-back" onclick="exitToMenu()">← Бросить</button>
+        </div>
+        <p id="job-description" style="color: #e2e8f0; font-size: 1rem; margin-bottom: 15px; background: #334155; padding: 10px; border-radius: 8px;"></p>
+        
+        <div class="workbench">
+            <div class="blueprint-zone" id="blueprint-zone"></div>
+            <div class="inventory-zone" id="inventory-zone"></div>
+        </div>
+    </div>
+
+    <!-- ОБЩЕЕ ОКНО ВЫБОРА МАГАЗИНОВ -->
+    <div id="shop-modal" class="modal" style="border-color: #eab308;">
+        <h2 style="color: #eab308;">🛒 Торговый центр</h2>
+        <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 15px;">Выберите магазин для закупки радиодеталей:</p>
+        
+        <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">
+            <button class="btn" style="background: #ff6b00; color: white;" onclick="openVendor('dns')">🧡 DNS (Топовые детали | 50$ за 10шт)</button>
+            <button class="btn" style="background: #ef4444; color: white;" onclick="openVendor('mvideo')">❤️ М.Видео (Средние детали | 30$ за 10шт)</button>
+            <button class="btn" style="background: #22c55e; color: white;" onclick="openVendor('eldo')">💚 Эльдорадо (Низшие детали | 15$ за 10шт)</button>
+        </div>
+        <button class="btn btn-back" onclick="closeShopModal()">Закрыть</button>
+    </div>
+
+    <!-- ОКНО КЛИЕНТА (ЗАКАЗЫ) -->
+    <div id="client-modal" class="modal">
+        <h2 id="client-title" style="color: #a855f7;">👋 Новый посетитель!</h2>
+        <p id="client-text" style="font-size: 1.1rem; margin: 15px 0; color: #f1f5f9;"></p>
+        <p style="font-weight: bold; color: #4ade80;">Награда за работу: <span id="client-reward">0</span>$</p>
+        <p style="font-size: 0.85rem; color: #94a3b8;" id="client-requirement-text"></p>
+        <div style="display: flex; gap: 10px; justify-content: center; margin-top: 20px;">
+            <button class="btn" style="background-color: #10b981;" id="accept-job-btn" onclick="acceptClientJob()">Взяться за работу</button>
+            <button class="btn btn-back" onclick="closeClientModal()">Отказать</button>
+        </div>
+    </div>
+
+    <!-- ОКНО ГОТОВНОСТИ И ВЫПЛАТЫ -->
+    <div id="victory-screen" class="modal" style="border-color: #10b981;">
+        <h2 style="color: #10b981;">📦 Заказ выполнен!</h2>
+        <p id="victory-text"></p>
+        <button class="btn" onclick="claimRewardAndExit()">Получить деньги</button>
+    </div>
+        <!-- ОКНО МУСОРКИ (С ЛУТОМ И ШАНСАМИ) -->
+    <div id="trash-modal" class="modal" style="border-color: #ef4444; max-width: 450px;">
+        <h2 style="color: #ef4444;">🗑️ Городская Мусорка</h2>
+        <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 15px;">Вы можете бесплатно обыскать баки раз в несколько секунд!</p>
+        <p style="font-size: 0.8rem; color: #cbd5e1; text-align: left; background: #0f172a; padding: 10px; border-radius: 8px; line-height: 1.4;">
+            📊 <b>Шансы находок:</b><br>
+            • <b>90%</b> — Детали Эльдорадо/М.Видео или простые гаджеты<br>
+            • <b>5%</b> — Топовые детали DNS или редкие консоли (PS5, Xbox, Switch 2)
+        </p>
+        
+        <div id="trash-result" style="margin: 15px 0; font-size: 1.1rem; font-weight: bold; color: #fbbf24; min-height: 25px;"></div>
+        
+        <div style="display: flex; gap: 10px; justify-content: center; margin-top: 20px;">
+            <button class="btn" style="background-color: #ef4444;" id="loot-trash-btn" onclick="lootTrash()">🔍 Обыскать баки</button>
+            <button class="btn btn-back" onclick="closeTrashModal()">Уйти</button>
+        </div>
+    </div>
+
+    <script>
+                // База рецептов для сборки и ремонта (Часть 1)
+        const craftRecipes = {
+            'headphones': { name: 'Наушники', cost: 100, customPart: 'Усиленные динамики', steps: [
+                { id: 'cable', name: 'Провод Jack', icon: '🔌', slotLabel: 'Разъем' },
+                { id: 'housing', name: 'Дуга корпуса', icon: '🎧', slotLabel: 'Основа' },
+                { id: 'speakers', name: 'Динамики', icon: '🔊', slotLabel: 'Акустика' },
+                { id: 'pads', name: 'Амбушюры', icon: '☁️', slotLabel: 'Накладки' }
+            ]},
+            'charger': { name: 'Зарядка', cost: 60, customPart: 'Быстрая зарядка', steps: [
+                { id: 'plug', name: 'Сетевая вилка', icon: '🔌', slotLabel: 'Вилка 220V' },
+                { id: 'pcb', name: 'Плата трансформатора', icon: '🟩', slotLabel: 'Плата' },
+                { id: 'usb', name: 'Порт USB-C', icon: '🔲', slotLabel: 'Разъем' },
+                { id: 'case', name: 'Пластиковый кожух', icon: '📦', slotLabel: 'Корпус' }
+            ]},
+            'battery': { name: 'Батарейка', cost: 40, customPart: 'Усиленный стержень', steps: [
+                { id: 'anode', name: 'Цинковый стакан', icon: '🔲', slotLabel: 'Анод (-)' },
+                { id: 'paste', name: 'Электролит', icon: '🧪', slotLabel: 'Паста' },
+                { id: 'rod', name: 'Графитовый стержень', icon: '✏️', slotLabel: 'Катод (+)' },
+                { id: 'shell', name: 'Обертка корпуса', icon: '🔋', slotLabel: 'Оболочка' }
+            ]},
+            'hdd': { name: 'Диск HDD', cost: 160, customPart: 'Серверный объём', steps: [
+                { id: 'h_case', name: 'Гермоблок алюминия', icon: '🔲', slotLabel: 'Шасси' },
+                { id: 'spindle', name: 'Магнитный диск', icon: '💽', slotLabel: 'Блины' },
+                { id: 'motor', name: 'Шпиндельный мотор', icon: '🌀', slotLabel: 'Привод' },
+                { id: 'head', name: 'Головка записи', icon: '📐', slotLabel: 'Игла' },
+                { id: 'controller', name: 'Плата логики', icon: '🟩', slotLabel: 'Контроллер' }
+            ]},
+            'ssd': { name: 'Диск SSD', cost: 220, customPart: 'Серверный объём', steps: [
+                { id: 'ssd_pcb', name: 'Печатная плата', icon: '🟩', slotLabel: 'Основа' },
+                { id: 'controller', name: 'Чип контроллера', icon: '🔲', slotLabel: 'Процессор' },
+                { id: 'nand', name: 'Память NAND Flash', icon: '💾', slotLabel: 'Флеш-память' },
+                { id: 'cover', name: 'Кожух-радиатор', icon: '📦', slotLabel: 'Охлаждение' }
+            ]},
+            'monitor': { name: 'Монитор', cost: 400, customPart: '8K Качество', steps: [
+                { id: 'frame', name: 'Задняя панель', icon: '🔲', slotLabel: 'Рама' },
+                { id: 'power_board', name: 'Блок питания', icon: '⚡', slotLabel: 'Питание' },
+                { id: 'matrix', name: 'IPS Матрица', icon: '🖥️', slotLabel: 'Дисплей' },
+                { id: 'stand', name: 'Ножка-подставка', icon: '🦵', slotLabel: 'Опора' }
+            ]},
+                        'phone': { name: 'Телефон', cost: 600, customPart: 'Кастомная ОС', steps: [
+                { id: 'chassis', name: 'Рамка корпуса', icon: '🔲', slotLabel: 'Рамка' },
+                { id: 'motherboard', name: 'Материнская плата', icon: '🟩', slotLabel: 'Плата' },
+                { id: 'cameras', name: 'Модуль камер', icon: '📷', slotLabel: 'Камеры' },
+                { id: 'battery', name: 'Аккумулятор', icon: '🔋', slotLabel: 'Батарея' },
+                { id: 'screen', name: 'OLED Экран', icon: '📱', slotLabel: 'Дисплей' }
+            ]},
+            'laptop': { name: 'Ноутбук', cost: 900, customPart: 'Кастомная ОС', steps: [
+                { id: 'bottom', name: 'Нижний поддон', icon: '🔲', slotLabel: 'Топкейс' },
+                { id: 'mb', name: 'Плата ноутбука', icon: '🟩', slotLabel: 'Железо' },
+                { id: 'fan', name: 'Турбина охлаждения', icon: '🌀', slotLabel: 'Кулер' },
+                { id: 'keyboard', name: 'Клавиатура', icon: '⌨️', slotLabel: 'Клавиши' },
+                { id: 'screen', name: 'Экранная матрица', icon: '💻', slotLabel: 'Дисплей' }
+            ]},
+            'pc': { name: 'Компьютер (ПК)', cost: 1200, customPart: 'Вторая видеокарта', steps: [
+                { id: 'case', name: 'Корпус ATX', icon: '🔲', slotLabel: 'Корпус' },
+                { id: 'psu', name: 'Блок питания', icon: '⚡', slotLabel: 'Питание' },
+                { id: 'mobo', name: 'Материнка', icon: '🟩', slotLabel: 'Плата' },
+                { id: 'cpu', name: 'Процессор CPU', icon: '🔲', slotLabel: 'Сокет' },
+                { id: 'cooler', name: 'Кулер CPU', icon: '🌀', slotLabel: 'Вентилятор' },
+                { id: 'ram', name: 'Оперативка RAM', icon: '▤', slotLabel: 'Память' },
+                { id: 'gpu', name: 'Видеокарта GPU', icon: '📼', slotLabel: 'PCI-E слот' },
+                { id: 'drive', name: 'Накопитель', icon: '💾', slotLabel: 'Диск' }
+            ]},
+            'microphone': { name: 'Микрофон', cost: 180, customPart: 'Студийный фильтр', steps: [
+                { id: 'stand', name: 'Стойка-пантограф', icon: '🎙️', slotLabel: 'Опора' },
+                { id: 'capsule', name: 'Конденсаторный капсюль', icon: '🎚️', slotLabel: 'Капсюль' },
+                { id: 'board', name: 'Звуковая плата', icon: '🟩', slotLabel: 'Логика' },
+                { id: 'mesh', name: 'Металлическая сетка', icon: '🕸️', slotLabel: 'Защита' }
+            ]},
+            'ps5': { name: 'PlayStation 5', cost: 700, customPart: 'Жидкий металл', steps: [
+                { id: 'ps5_shell', name: 'Белые панели корпуса', icon: '⏳', slotLabel: 'Кожух' },
+                { id: 'ps5_mb', name: 'Кастомная плата AMD', icon: '🟩', slotLabel: 'Процессор' },
+                { id: 'ps5_ssd', name: 'Скоростной SSD', icon: '💾', slotLabel: 'Память' },
+                { id: 'ps5_fan', name: 'Огромный кулер', icon: '🌀', slotLabel: 'Вентилятор' }
+            ]},
+            'ps4': { name: 'PlayStation 4', cost: 450, customPart: 'Матовый кастом-корпус', steps: [
+                { id: 'ps4_case', name: 'Черный корпус-сэндвич', icon: '🔲', slotLabel: 'Шасси' },
+                { id: 'ps4_mb', name: 'Плата APU Jaguar', icon: '🟩', slotLabel: 'Процессор' },
+                { id: 'ps4_hdd', name: 'Жесткий диск 2.5', icon: '💽', slotLabel: 'Диск' },
+                { id: 'ps4_bluray', name: 'Дисковод Blu-Ray', icon: '💿', slotLabel: 'Привод' }
+            ]},
+            'ps3': { name: 'PlayStation 3', cost: 300, customPart: 'Чип обратной совместимости PS2', steps: [
+                { id: 'ps3_case', name: 'Глянцевый Fat-корпус', icon: '🔲', slotLabel: 'Корпус' },
+                { id: 'ps3_cell', name: 'Процессор Cell Broadband', icon: '🔲', slotLabel: 'Сокет' },
+                { id: 'ps3_mb', name: 'Плата материнская', icon: '🟩', slotLabel: 'Плата' },
+                { id: 'ps3_power', name: 'Внутренний БП', icon: '⚡', slotLabel: 'Питание' }
+            ]},
+            'xbox_s': { name: 'Xbox Series S', cost: 400, customPart: 'Турбо-режим вентилятора', steps: [
+                { id: 'x_s_case', name: 'Компактный белый корпус', icon: '⬜', slotLabel: 'Корпус' },
+                { id: 'x_s_mb', name: 'Плата архитектуры Velocity', icon: '🟩', slotLabel: 'Процессор' },
+                { id: 'x_s_ssd', name: 'NVMe SSD накопитель', icon: '💾', slotLabel: 'Память' }
+            ]},
+            'xbox_x': { name: 'Xbox Series X', cost: 750, customPart: 'Дополнительный радиатор графики', steps: [
+                { id: 'x_x_case', name: 'Черная башня-корпус', icon: '⬛', slotLabel: 'Шасси' },
+                { id: 'x_x_mb', name: 'Плата с 12 терафлопс чипом', icon: '🟩', slotLabel: 'Процессор' },
+                { id: 'x_x_fan', name: 'Осевой вентилятор', icon: '🌀', slotLabel: 'Кулер' },
+                { id: 'x_x_ssd', name: 'Внутренний SSD 1TB', icon: '💾', slotLabel: 'Диск' }
+            ]},
+            'switch2': { name: 'Nintendo Switch 2', cost: 500, customPart: 'Разогнанный чип в док-станции', steps: [
+                { id: 'sw2_body', name: 'Планшет-основа 8 дюймов', icon: '📱', slotLabel: 'Экран' },
+                { id: 'sw2_mb', name: 'Плата Nvidia Tegra Next', icon: '🟩', slotLabel: 'Процессор' },
+                { id: 'sw2_battery', name: 'Усиленная батарея', icon: '🔋', slotLabel: 'Питание' },
+                { id: 'sw2_rails', name: 'Магнитные рельсы Joy-Con', icon: '🔗', slotLabel: 'Рельсы' }
+            ]}
+        };
+                const electronicsItems = [
+            { id: 'headphones', name: 'Наушники', icon: '🎧' },
+            { id: 'charger', name: 'Зарядки', icon: '🔌' },
+            { id: 'battery', name: 'Батарейки', icon: '🔋' },
+            { id: 'hdd', name: 'Диски HDD', icon: '💽' },
+            { id: 'ssd', name: 'Диски SSD', icon: '💾' },
+            { id: 'monitor', name: 'Мониторы', icon: '🖥️' },
+            { id: 'phone', name: 'Телефоны', icon: '📱' },
+            { id: 'laptop', name: 'Ноутбуки', icon: '💻' },
+            { id: 'pc', name: 'Компьютеры', icon: '⚙️' },
+            { id: 'microphone', name: 'Микрофоны', icon: '🎙️' },
+            { id: 'ps5', name: 'PS 5', icon: '⏳' },
+            { id: 'ps4', name: 'PS 4', icon: '💿' },
+            { id: 'ps3', name: 'PS 3', icon: '🕹️' },
+            { id: 'xbox_s', name: 'Xbox S', icon: '⬜' },
+            { id: 'xbox_x', name: 'Xbox X', icon: '⬛' },
+            { id: 'switch2', name: 'Switch 2', icon: '🎮' }
+        ];
+
+        let playerMoney = 100;
+        let storage = { dns: 0, mvideo: 0, eldo: 0 };
+        let showcasePCPrice = 0;
+        let activeJob = null;
+        let currentRecipe = null;
+        let currentStepIndex = 0;
+        let trashCooldown = false;
+
+        // Генерация стартовых карточек свободного режима
+        const grid = document.getElementById('items-grid');
+        electronicsItems.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'item-card';
+            card.onclick = () => startFreeCraft(item.id);
+            card.innerHTML = `<div class="item-icon">${item.icon}</div><div class="item-name">${item.name}</div>`;
+            grid.appendChild(card);
+        });
+
+        // Управление окнами магазинов и мусорки
+        function openShopModal() { document.getElementById('shop-modal').style.display = 'block'; }
+        function closeShopModal() { document.getElementById('shop-modal').style.display = 'none'; }
+        function openTrashModal() { document.getElementById('trash-modal').style.display = 'block'; }
+        function closeTrashModal() { document.getElementById('trash-modal').style.display = 'none'; document.getElementById('trash-result').innerText = ''; }
+
+        // Логика обыска Мусорки (5% топ-лут, 90% обычный лут)
+        function lootTrash() {
+            if (trashCooldown) {
+                document.getElementById('trash-result').innerText = '⏳ Баки еще пусты! Подождите немного...';
+                return;
+            }
+            trashCooldown = true;
+            const btn = document.getElementById('loot-trash-btn');
+            btn.disabled = true; btn.innerText = 'Обыск...';
+
+            setTimeout(() => { trashCooldown = false; btn.disabled = false; btn.innerText = '🔍 Обыскать баки'; }, 7000);
+
+            let rand = Math.random() * 100;
+            let resultText = "";
+
+            if (rand < 5) {
+                // 5% Шанс на дорогую электронику/DNS
+                let topLoot = ['dns_parts', 'console_ps5', 'console_xbox_x', 'console_switch2'];
+                let picked = topLoot[Math.floor(Math.random() * topLoot.length)];
+                if (picked === 'dns_parts') {
+                    storage.dns += 5;
+                    resultText = '🔥 Ого! На дне бака лежали 5 новеньких топовых деталей DNS!';
+                } else {
+                    let cNames = { 'console_ps5': 'PlayStation 5', 'console_xbox_x': 'Xbox Series X', 'console_switch2': 'Nintendo Switch 2' };
+                    storage.dns += 10; // Выдаем детали, чтобы игрок мог сразу ее собрать бесплатно!
+                    resultText = `💎 НЕВЕРОЯТНО! Кто-то выбросил рабочую ${cNames[picked]}! Вы забрали ее и 10 деталей DNS для сборки!`;
+                }
+            } else {
+                // 90%-95% Шанс на средний/низший лут
+                let commonLoot = ['eldo_parts', 'mvideo_parts', 'headphones', 'charger', 'battery'];
+                let picked = commonLoot[Math.floor(Math.random() * commonLoot.length)];
+                if (picked === 'eldo_parts') {
+                    storage.eldo += 4; resultText = '📦 Найдено 4 старых запчасти из Эльдорадо!';
+                } else if (picked === 'mvideo_parts') {
+                    storage.mvideo += 3; resultText = '📦 Найдено 3 неплохих детали из М.Видео!';
+                } else {
+                    let itemsNames = { 'headphones': 'Наушники', 'charger': 'Зарядка', 'battery': 'Батарейки' };
+                    storage.eldo += 4;
+                    resultText = `🗑️ Найдена старая сломанная техника: "${itemsNames[picked]}". Вы разобрали её на 4 детали Эльдорадо!`;
+                }
+            }
+
+            document.getElementById('trash-result').innerHTML = resultText;
+            document.getElementById('inv-dns-count').innerText = storage.dns;
+            document.getElementById('inv-mvideo-count').innerText = storage.mvideo;
+            document.getElementById('inv-eldo-count').innerText = storage.eldo;
+        }
+                // Пассивный доход от витрины лучших ПК
+        setInterval(() => {
+            if (showcasePCPrice > 0) {
+                let income = Math.floor(showcasePCPrice / 20);
+                if (income < 1) income = 1;
+                playerMoney += income;
+                document.getElementById('money-display').innerText = playerMoney + '$';
+                const incText = document.getElementById('passive-income-text');
+                incText.innerText = `+${income}$ прилетело с витрины!`;
+                incText.style.display = 'block';
+                setTimeout(() => { incText.style.display = 'none'; }, 2000);
+            }
+        }, 5000);
+
+        // Закупка деталей в магазинах
+        function openVendor(vendor) {
+            let prices = { dns: 50, mvideo: 30, eldo: 15 };
+            let cost = prices[vendor];
+            if (playerMoney >= cost) {
+                playerMoney -= cost;
+                storage[vendor] += 10;
+                document.getElementById('money-display').innerText = playerMoney + '$';
+                document.getElementById(`inv-${vendor}-count`).innerText = storage[vendor];
+                alert(`Куплено 10 деталей в ${vendor.toUpperCase()}!`);
+            } else {
+                alert('Недостаточно денег!');
+            }
+        }
+                // Появление случайного клиента
+        function generateClient() {
+            const keys = Object.keys(craftRecipes);
+            const randomId = keys[Math.floor(Math.random() * keys.length)];
+            const recipe = craftRecipes[randomId];
+            const jobTypes = ['craft', 'repair', 'custom'];
+            const type = jobTypes[Math.floor(Math.random() * jobTypes.length)];
+            const reqVendor = ['dns', 'mvideo', 'eldo'][Math.floor(Math.random() * 3)];
+            
+            activeJob = { type: type, itemId: randomId, reqVendor: reqVendor, reward: Math.floor(recipe.cost * 1.4) };
+            let modalText = "";
+
+            if (type === 'craft') {
+                modalText = `Мне нужно собрать устройство: "${recipe.name}".`;
+            } else if (type === 'repair') {
+                const randomStep = recipe.steps[Math.floor(Math.random() * recipe.steps.length)];
+                activeJob.brokenId = randomStep.id; activeJob.reward = Math.floor(recipe.cost * 0.5);
+                modalText = `В моем девайсе "${recipe.name}" сломался элемент: <b>${randomStep.name}</b>. Замените?`;
+            } else if (type === 'custom') {
+                activeJob.reward = Math.floor(recipe.cost * 2.0);
+                modalText = `Хочу кастомный вариант "${recipe.name}". Обязательно установите туда апгрейд: <b>${recipe.customPart}</b>!`;
+            }
+
+            document.getElementById('client-text').innerHTML = modalText;
+            document.getElementById('client-reward').innerText = activeJob.reward;
+            document.getElementById('client-requirement-text').innerHTML = `Требуется класс деталей: <b>${reqVendor.toUpperCase()}</b>`;
+            
+            let totalNeeded = type === 'repair' ? 1 : recipe.steps.length;
+            if (type === 'custom') totalNeeded += 1;
+            
+            const btn = document.getElementById('accept-job-btn');
+            if (storage[reqVendor] < totalNeeded) {
+                btn.disabled = true; btn.style.background = '#64748b'; btn.innerText = `Нет деталей ${reqVendor.toUpperCase()}`;
+            } else {
+                btn.disabled = false; btn.style.background = '#10b981'; btn.innerText = 'Взяться за работу';
+            }
+            document.getElementById('client-modal').style.display = 'block';
+        }
+
+        function closeClientModal() { document.getElementById('client-modal').style.display = 'none'; }
+                function acceptClientJob() {
+            closeClientModal();
+            document.getElementById('selection-screen').style.display = 'none';
+            document.getElementById('crafting-screen').style.display = 'block';
+            currentRecipe = craftRecipes[activeJob.itemId];
+            currentStepIndex = 0;
+
+            if (activeJob.type === 'repair') {
+                document.getElementById('craft-title').innerText = `Ремонт: ${currentRecipe.name}`;
+                document.getElementById('job-description').innerText = `Используйте 1 деталь от ${activeJob.reqVendor.toUpperCase()} для замены.`;
+            } else {
+                document.getElementById('craft-title').innerText = `Сборка: ${currentRecipe.name}`;
+                document.getElementById('job-description').innerText = activeJob.type === 'custom' ? `Сборка с апгрейдом "${currentRecipe.customPart}" из деталей ${activeJob.reqVendor.toUpperCase()}.` : `Сборка из деталей ${activeJob.reqVendor.toUpperCase()}.`;
+            }
+            updateUI();
+        }
+
+        function startFreeCraft(itemId) {
+            let vendor = 'eldo';
+            if (storage.mvideo >= craftRecipes[itemId].steps.length) vendor = 'mvideo';
+            if (storage.dns >= craftRecipes[itemId].steps.length) vendor = 'dns';
+
+            if (storage[vendor] < craftRecipes[itemId].steps.length) {
+                alert(`У вас нет деталей на складе в количестве ${craftRecipes[itemId].steps.length} шт. Зайдите в магазины или мусорку.`);
+                return;
+            }
+
+            activeJob = { type: 'free', itemId: itemId, reqVendor: vendor, reward: Math.floor(craftRecipes[itemId].cost * 0.9) };
+            document.getElementById('selection-screen').style.display = 'none';
+            document.getElementById('crafting-screen').style.display = 'block';
+            currentRecipe = craftRecipes[itemId];
+            currentStepIndex = 0;
+            document.getElementById('craft-title').innerText = `Свободный режим: ${currentRecipe.name}`;
+            document.getElementById('job-description').innerText = `Сборка на склад из ваших запасов ${vendor.toUpperCase()}.`;
+            updateUI();
+        }
+                function updateUI() {
+            const bZone = document.getElementById('blueprint-zone');
+            bZone.innerHTML = '';
+
+            if (activeJob.type === 'repair') {
+                currentRecipe.steps.forEach(step => {
+                    const slot = document.createElement('div');
+                    if (step.id === activeJob.brokenId && currentStepIndex === 0) {
+                        slot.className = 'slot active-target'; slot.innerHTML = `<div class="slot-icon">⚠️</div><div>Сломано: ${step.name}</div>`;
+                    } else {
+                        slot.className = 'slot installed'; slot.innerHTML = `<div class="slot-icon">${step.icon}</div><div>${step.name}</div>`;
+                    }
+                    bZone.appendChild(slot);
+                });
+            } else {
+                currentRecipe.steps.forEach((step, i) => {
+                    const slot = document.createElement('div');
+                    if (i < currentStepIndex) {
+                        slot.className = 'slot installed'; slot.innerHTML = `<div class="slot-icon">${step.icon}</div><div>${step.name}</div>`;
+                    } else if (i === currentStepIndex) {
+                        slot.className = 'slot active-target'; slot.innerHTML = `<div class="slot-icon">?</div><div>${step.slotLabel}</div>`;
+                    } else {
+                        slot.className = 'slot'; slot.innerHTML = `<div class="slot-icon">🔒</div><div>Ждем</div>`;
+                    }
+                    bZone.appendChild(slot);
+                });
+                if (activeJob.type === 'custom') {
+                    const secretSlot = document.createElement('div');
+                    if (currentStepIndex >= currentRecipe.steps.length) {
+                        secretSlot.className = 'slot active-target'; secretSlot.innerHTML = `<div class="slot-icon">⚡</div><div>${currentRecipe.customPart}</div>`;
+                    } else {
+                        secretSlot.className = 'slot'; secretSlot.innerHTML = `<div class="slot-icon">🔒</div><div>Моддинг</div>`;
+                    }
+                    bZone.appendChild(secretSlot);
+                }
+            }
+                        const iZone = document.getElementById('inventory-zone');
+            iZone.innerHTML = '';
+
+            if (activeJob.type === 'repair') {
+                currentRecipe.steps.forEach(step => {
+                    if (step.id === activeJob.brokenId && currentStepIndex === 0) {
+                        const card = document.createElement('div'); card.className = 'part-card';
+                        card.onclick = () => { storage[activeJob.reqVendor]--; currentStepIndex = 1; updateUI(); checkVictory(); };
+                        card.innerHTML = `<div class="part-icon">${step.icon}</div><div><b>Новый ${step.name}</b><br><small>Использовать 1 деталь ${activeJob.reqVendor.toUpperCase()}</small></div>`;
+                        iZone.appendChild(card);
+                    }
+                });
+            } else {
+                currentRecipe.steps.forEach((step, i) => {
+                    const card = document.createElement('div'); card.className = i === currentStepIndex ? 'part-card' : 'part-card locked';
+                    if (i === currentStepIndex) card.onclick = () => { storage[activeJob.reqVendor]--; currentStepIndex++; updateUI(); checkVictory(); };
+                    card.innerHTML = `<div class="part-icon">${step.icon}</div><div><b>${step.name}</b><br><small>Списать 1 шт. ${activeJob.reqVendor.toUpperCase()}</small></div>`;
+                    iZone.appendChild(card);
+                });
+
+                if (activeJob.type === 'custom' && currentStepIndex === currentRecipe.steps.length) {
+                    const card = document.createElement('div'); card.className = 'part-card'; card.style.borderColor = '#a855f7';
+                    card.onclick = () => { storage[activeJob.reqVendor]--; currentStepIndex++; checkVictory(); };
+                    card.innerHTML = `<div class="part-icon">🚀</div><div><b>${currentRecipe.customPart}</b><br><small>Списать 1 шт. ${activeJob.reqVendor.toUpperCase()}</small></div>`;
+                    iZone.appendChild(card);
+                }
+            }
+            document.getElementById(`inv-${activeJob.reqVendor}-count`).innerText = storage[activeJob.reqVendor];
+        }
+                function checkVictory() {
+            let isDone = false;
+            if (activeJob.type === 'repair' && currentStepIndex === 1) isDone = true;
+            if (activeJob.type !== 'repair' && activeJob.type !== 'custom' && currentStepIndex >= currentRecipe.steps.length) isDone = true;
+            if (activeJob.type === 'custom' && currentStepIndex > currentRecipe.steps.length) isDone = true;
+
+            if (isDone) {
+                setTimeout(() => {
+                    let vText = `Вы успешно справились с задачей для устройства "${currentRecipe.name}"!`;
+                    if (activeJob.type === 'free' && activeJob.itemId === 'pc') {
+                        vText += `<br><br><button class="btn" style="background:#eab308; margin-top:10px;" onclick="putOnShowcase()">Выставить этот ПК на витрину</button>`;
+                    }
+                    document.getElementById('victory-text').innerHTML = vText;
+                    document.getElementById('victory-screen').style.display = 'block';
+                }, 300);
+            }
+        }
+
+        function putOnShowcase() {
+            showcasePCPrice = craftRecipes['pc'].cost;
+            if (activeJob.reqVendor === 'dns') showcasePCPrice *= 1.5; 
+            if (activeJob.reqVendor === 'eldo') showcasePCPrice *= 0.6; 
+            document.getElementById('showcase-status').innerText = `🖥️ Выставлен Компьютер класса [${activeJob.reqVendor.toUpperCase()}] (Стоимость: ${Math.floor(showcasePCPrice)}$).`;
+            document.getElementById('passive-income-text').innerText = "Начал капать пассивный доход!";
+            document.getElementById('passive-income-text').style.display = "block";
+            claimRewardAndExit();
+        }
+                function claimRewardAndExit() {
+            if (!(activeJob.type === 'free' && activeJob.itemId === 'pc' && showcasePCPrice > 0)) {
+                let multiplier = { dns: 1.4, mvideo: 1.0, eldo: 0.7 }[activeJob.reqVendor];
+                playerMoney += Math.floor(activeJob.reward * multiplier);
+            }
+            document.getElementById('money-display').innerText = playerMoney + '$';
+            exitToMenu();
+        }
+
+        function exitToMenu() {
+            document.getElementById('selection-screen').style.display = 'block';
+            document.getElementById('crafting-screen').style.display = 'none';
+            document.getElementById('victory-screen').style.display = 'none';
+            document.getElementById('client-modal').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
